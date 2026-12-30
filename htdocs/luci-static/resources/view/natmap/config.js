@@ -14,13 +14,6 @@ const nattest_fw_rulename = 'natmap-natest';
 const nattest_result_path = '/tmp/natmap-natBehavior';
 const etc_path = '/etc/natmap';
 
-const callServiceList = rpc.declare({
-	object: 'service',
-	method: 'list',
-	params: ['name'],
-	expect: { '': {} }
-});
-
 const callHostHints = rpc.declare({
 	object: 'luci-rpc',
 	method: 'getHostHints',
@@ -34,10 +27,17 @@ const callGetCongestions = rpc.declare({
 });
 
 function getInstances() {
+	const callServiceList = rpc.declare({
+		object: 'service',
+		method: 'list',
+		params: ['name'],
+		expect: { '': {} }
+	});
+
 	return L.resolveDefault(callServiceList(conf), {}).then((res) => {
 		try {
 			return res[conf].instances || {};
-		} catch (e) {}
+		} catch (e) { }
 		return {};
 	});
 }
@@ -53,7 +53,7 @@ function getStatus() {
 				((k) => {
 					promises.push(fs.read(f).then((res) => {
 						status[k] = JSON.parse(res);
-					}).catch((e) =>{}));
+					}).catch((e) => { }));
 				})(key);
 			}
 		}
@@ -83,7 +83,7 @@ function transformHostHints(family, hosts, html) {
 			let txt = ipaddrs[ip];
 
 			choice_values.push(val);
-			choice_labels[val] = html ? E([], [ val, ' (', E('strong', {}, [txt]), ')' ]) : '%s (%s)'.format(val, txt);
+			choice_labels[val] = html ? E([], [val, ' (', E('strong', {}, [txt]), ')']) : '%s (%s)'.format(val, txt);
 		});
 	}
 
@@ -93,7 +93,7 @@ function transformHostHints(family, hosts, html) {
 			let txt = ip6addrs[ip];
 
 			choice_values.push(val);
-			choice_labels[val] = html ? E([], [ val, ' (', E('strong', {}, [txt]), ')' ]) : '%s (%s)'.format(val, txt);
+			choice_labels[val] = html ? E([], [val, ' (', E('strong', {}, [txt]), ')']) : '%s (%s)'.format(val, txt);
 		});
 	}
 
@@ -102,20 +102,20 @@ function transformHostHints(family, hosts, html) {
 
 return view.extend({
 	load() {
-	return Promise.all([
-		getStatus(),
-		network.getWANNetworks(),
-		L.resolveDefault(fs.stat('/usr/bin/stunclient'), null),
-		L.resolveDefault(fs.read(nattest_result_path), null),
-		callHostHints(),
-		L.resolveDefault(fs.list(etc_path + '/client'), []),
-		L.resolveDefault(fs.list(etc_path + '/notify'), []),
-		L.resolveDefault(fs.list(etc_path + '/ddns'), []),
-		callGetCongestions().then((res) => { return res.algorithm }),
-		uci.load('firewall'),
-		uci.load('natmap'),
-		L.resolveDefault(fs.list(etc_path + '/tools'), [])
-	]);
+		return Promise.all([
+			getStatus(),
+			network.getWANNetworks(),
+			L.resolveDefault(fs.stat('/usr/bin/stunclient'), null),
+			L.resolveDefault(fs.read(nattest_result_path), null),
+			callHostHints(),
+			L.resolveDefault(fs.list(etc_path + '/client'), []),
+			L.resolveDefault(fs.list(etc_path + '/notify'), []),
+			L.resolveDefault(fs.list(etc_path + '/ddns'), []),
+			L.resolveDefault(fs.list(etc_path + '/tools'), []),
+			callGetCongestions().then((res) => { return res.algorithm }),
+			uci.load('firewall'),
+			uci.load(conf)
+		]);
 	},
 
 	render(res) {
@@ -132,7 +132,7 @@ return view.extend({
 
 		let m, s, o;
 
-		m = new form.Map('natmap', _('NATMap'));
+		m = new form.Map(conf, _('NATMap'));
 
 		s = m.section(form.TypedSection, 'global');
 		s.anonymous = true;
@@ -140,7 +140,7 @@ return view.extend({
 		o = s.option(form.Button, '_reload', _('Reload'));
 		o.inputtitle = _('Reload');
 		o.inputstyle = 'apply';
-		o.onclick = function() {
+		o.onclick = function () {
 			return fs.exec('/etc/init.d/natmap', ['reload', ''])
 				.then((res) => { return window.location = window.location.href.split('#')[0] })
 				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error') });
@@ -193,7 +193,7 @@ return view.extend({
 		o.datatype = "and(port, min(1))";
 		o.placeholder = 3445;
 		o.rmempty = false;
-		o.validate = function(section_id, value) {
+		o.validate = function (section_id, value) {
 			let conf = 'firewall';
 			let fw_forwards = uci.sections(conf, 'redirect');
 			let fw_rules = uci.sections(conf, 'rule');
@@ -208,7 +208,7 @@ return view.extend({
 				let sid = fw_rules[i]['.name'];
 				if (uci.get(conf, sid, 'name') == nattest_fw_rulename)
 					continue;
-				if ( (uci.get(conf, sid, 'dest') || '') == '' ) {
+				if ((uci.get(conf, sid, 'dest') || '') == '') {
 					if (value == uci.get(conf, sid, 'dest_port'))
 						return _('This port is already used');
 				} else {
@@ -219,7 +219,7 @@ return view.extend({
 
 			return true;
 		};
-		o.write = function(section_id, value) {
+		o.write = function (section_id, value) {
 			uci.set(conf, section_id, 'test_port', value);
 
 			let found = false;
@@ -234,7 +234,7 @@ return view.extend({
 			};
 
 			let wan_zone = 'wan';
-			if(wans) {
+			if (wans) {
 				let def_wan = wans[0].getName();
 				let zones = uci.sections(fwcfg, 'zone');
 				for (let i = 0; i < zones.length; i++) {
@@ -254,10 +254,10 @@ return view.extend({
 				}
 			};
 
-			if(found) {
+			if (found) {
 				if (value != uci.get(fwcfg, found, 'dest_port'))
 					uci.set(fwcfg, found, 'dest_port', value);
-					//fs.exec('/etc/init.d/firewall', ['reload']); // reload on init.d/natmap:service_triggers
+				//fs.exec('/etc/init.d/firewall', ['reload']); // reload on init.d/natmap:service_triggers
 			} else {
 				let sid = uci.add(fwcfg, 'rule');
 				uci.set(fwcfg, sid, 'name', nattest_fw_rulename);
@@ -271,12 +271,12 @@ return view.extend({
 		o = s.option(form.Button, '_nattest', _('Check NAT Behavior'));
 		o.inputtitle = _('Check');
 		o.inputstyle = 'apply';
-		if (! has_stunclient) {
+		if (!has_stunclient) {
 			o.description = _('To check NAT Behavior you need to install <a href="%s"><b>stuntman-client</b></a> first')
 				.format('https://github.com/muink/openwrt-stuntman');
 			o.readonly = true;
 		}
-		o.onclick = function() {
+		o.onclick = function () {
 			let test_port = uci.get_first(conf, 'global', 'test_port');
 			let udp_stun_host = uci.get_first(conf, 'global', 'def_udp_stun');
 			let tcp_stun_host = uci.get_first(conf, 'global', 'def_tcp_stun');
@@ -292,13 +292,13 @@ return view.extend({
 		if (nattest_result.length) {
 			o = s.option(form.DummyValue, '_nattest_result', '　');
 			o.rawhtml = true;
-			o.cfgvalue = function(section_id) {
+			o.cfgvalue = function (section_id) {
 				return '<details><summary>' + _('Expand/Collapse result') + '</summary>' + nattest_result + '</details>';
 			}
 		};
 
-		s = m.section(form.GridSection, 'natmap');
-		s.sortable  = true;
+		s = m.section(form.GridSection, natmap_instance);
+		s.sortable = true;
 		s.addremove = true;
 		s.anonymous = true;
 		s.nodescriptions = true;
@@ -340,7 +340,7 @@ return view.extend({
 		o.default = '0';
 		o.value('0', 'TCP');
 		o.value('1', 'UDP');
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let cval = this.cfgvalue(section_id);
 			let i = this.keylist.indexOf(cval);
 			return this.vallist[i];
@@ -350,24 +350,24 @@ return view.extend({
 		o.default = 'ipv4';
 		o.value('ipv4', _('IPv4'));
 		o.value('ipv6', _('IPv6'));
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let cval = this.cfgvalue(section_id);
 			let i = this.keylist.indexOf(cval);
 			return this.vallist[i];
 		};
-		o.validate = function(section_id, value) {
+		o.validate = function (section_id, value) {
 			let opt = this.section.getOption('forward_target').getUIElement(section_id),
-			choices = transformHostHints(value, hosts, true);
+				choices = transformHostHints(value, hosts, true);
 
 			opt.clearChoices();
 			opt.addChoices([
 				'127.0.0.1',
 				'0.0.0.0'
 			],
-			{
-				'127.0.0.1': '127.0.0.1/::1 (<strong>%s</strong>)'.format(_('This device default Lan')),
-				'0.0.0.0': '0.0.0.0/:: (<strong>%s</strong>)'.format(_('This device default Wan'))
-			});
+				{
+					'127.0.0.1': '127.0.0.1/::1 (<strong>%s</strong>)'.format(_('This device default Lan')),
+					'0.0.0.0': '0.0.0.0/:: (<strong>%s</strong>)'.format(_('This device default Wan'))
+				});
 			opt.addChoices(choices[0], choices[1]);
 
 			return true;
@@ -384,7 +384,7 @@ return view.extend({
 			_('If you enable <b>Notify Scripts</b>, you will be bombarded with messages'));
 		o.datatype = "or(port, portrange)";
 		o.rmempty = false;
-		o.validate = function(section_id, value) {
+		o.validate = function (section_id, value) {
 			let regexp = new RegExp(/^([1-9]\d*)(-([1-9]\d*))?$/)
 
 			if (!regexp.test(value))
@@ -396,20 +396,20 @@ return view.extend({
 		o = s.taboption('general', form.Flag, 'port_pointer', _('Randomly allocation ports'),
 			_('Allocation ports randomly instead of sequentially.'));
 		o.default = o.disabled;
-		o.depends({port: /^[1-9]\d*-[1-9]\d*$/});
+		o.depends({ port: /^[1-9]\d*-[1-9]\d*$/ });
 		o.modalonly = true;
 
 		o = s.taboption('forward', form.Flag, 'forward', _('Forward mode'));
 		o.default = o.disabled;
 		o.rmempty = false;
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let cval = this.cfgvalue(section_id) || this.default;
-			let mode = function() {
+			let mode = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				let i = this.keylist.indexOf(cval);
 				return [this.vallist[i], cval];
 			}.call(this.section.getOption('forward_mode'));
-			let loopback = function() {
+			let loopback = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				return (cval == this.enabled) ? ' L' : '';
 			}.call(this.section.getOption('natloopback'));
@@ -424,8 +424,8 @@ return view.extend({
 		o.retain = true;
 		o.depends('forward', '1');
 		o.modalonly = true;
-		o.validate = function(section_id, value) {
-			let family = function() {
+		o.validate = function (section_id, value) {
+			let family = function () {
 				let E = document.getElementById('widget.' + this.cbid(section_id).match(/.+\./) + 'family');
 				let i = E ? E.selectedIndex : null;
 				return E ? E.options[i].value : null;
@@ -462,7 +462,7 @@ return view.extend({
 		o.value('127.0.0.1', '127.0.0.1/::1 (%s)'.format(_('This device default Lan')));
 		o.value('0.0.0.0', '0.0.0.0/:: (%s)'.format(_('This device default Wan')));
 		o.default = '127.0.0.1';
-		o.validate = function(section_id, value) {
+		o.validate = function (section_id, value) {
 			const forward_mode = this.section.getUIElement(section_id, 'forward_mode').getValue();
 
 			if (new RegExp(/^[a-zA-Z0-9][-a-zA-Z0-9]{0,62}(\.[a-zA-Z0-9][-a-zA-Z0-9]{0,62})*\.?$/).test(value) && !new RegExp(/^[0-9]+(\.[0-9]+){3}$/).test(value) && forward_mode === 'dnat')
@@ -479,10 +479,10 @@ return view.extend({
 				o.value(val, labels[val]);
 		})(transformHostHints(null, hosts, false)[1]);
 
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let cval = this.cfgvalue(section_id);
 			let i = this.keylist.indexOf(cval);
-			let enforward = function() {
+			let enforward = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				return (cval == this.enabled) ? true : false;
 			}.call(this.section.getOption('forward'));
@@ -494,17 +494,17 @@ return view.extend({
 		o.rmempty = false;
 		o.retain = true;
 		o.depends('forward', '1');
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let cval = this.cfgvalue(section_id) || this.default;
-			let enforward = function() {
+			let enforward = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				return (cval == this.enabled) ? true : false;
 			}.call(this.section.getOption('forward'));
-			let refresh = function() {
+			let refresh = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				return (cval == this.enabled) ? true : false;
 			}.call(this.section.getOption('refresh'));
-			let cltname = function() {
+			let cltname = function () {
 				let cval = this.cfgvalue(section_id) || this.default;
 				let i = this.keylist.indexOf(cval);
 				return this.vallist[i];
@@ -560,14 +560,14 @@ return view.extend({
 
 		o = s.option(form.DummyValue, '_external_ip', _('External IP'));
 		o.modalonly = false;
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let s = status[section_id];
 			if (s) return s.ip;
 		};
 
 		o = s.option(form.DummyValue, '_external_port', _('External Port'));
 		o.modalonly = false;
-		o.textvalue = function(section_id) {
+		o.textvalue = function (section_id) {
 			let s = status[section_id];
 			if (s) return s.port;
 		};
@@ -590,7 +590,7 @@ return view.extend({
 			_('The KEY required by the script above. ' +
 				'See <a href="%s" target="_blank">%s</a> for the format of KEY required by each script. ' +
 				'Add multiple entries here in KEY=VAL shell variable format to supply multiple KEY variables.')
-			.format('https://github.com/muink/openwrt-natmapt/tree/master/files/notify/', _('<code># All external tokens required</code> Field')));
+				.format('https://github.com/muink/openwrt-natmapt/tree/master/files/notify/', _('<code># All external tokens required</code> Field')));
 		o.datatype = 'list(string)';
 		o.placeholder = 'KEY=VAL';
 		o.modalonly = true;
@@ -622,7 +622,7 @@ return view.extend({
 			_('The KEY required by the script above. ' +
 				'See <a href="%s" target="_blank">%s</a> for the format of KEY required by each script. ' +
 				'Add multiple entries here in KEY=VAL shell variable format to supply multiple KEY variables.')
-			.format('https://github.com/muink/openwrt-natmapt/tree/master/files/ddns/', _('<code># All external tokens required</code> Field')));
+				.format('https://github.com/muink/openwrt-natmapt/tree/master/files/ddns/', _('<code># All external tokens required</code> Field')));
 		o.datatype = 'list(string)';
 		o.placeholder = 'KEY=VAL';
 		o.modalonly = true;
@@ -641,11 +641,11 @@ return view.extend({
 
 		o = s.taboption('ddns', form.DummyValue, '_ddns_txt_dump', _('TXT Record'));
 		o.rawhtml = false;
-		o.cfgvalue = function(section_id) {
+		o.cfgvalue = function (section_id) {
 			let fqdn = uci.get(conf, section_id, 'ddns_txt');
 			let cont = uci.get(conf, section_id, 'ddns_txt_content');
 
-			if ( fqdn && cont )
+			if (fqdn && cont)
 				return fqdn + '. <TTL> IN TXT　' + cont;
 		};
 		o.modalonly = true;
@@ -664,7 +664,7 @@ return view.extend({
 
 		o = s.taboption('ddns', form.DummyValue, '_ddns_srv_dump', _('SRV Record'));
 		o.rawhtml = false;
-		o.cfgvalue = function(section_id) {
+		o.cfgvalue = function (section_id) {
 			let fqdn = uci.get(conf, section_id, 'ddns_srv');
 			let serv = uci.get(conf, section_id, 'ddns_srv_serv');
 			let prot = uci.get(conf, section_id, 'ddns_srv_proto');
@@ -672,7 +672,7 @@ return view.extend({
 			let prio = uci.get(conf, section_id, 'ddns_srv_priority');
 			let weig = uci.get(conf, section_id, 'ddns_srv_weight');
 
-			if ( fqdn && serv && prot && targ && prio && weig )
+			if (fqdn && serv && prot && targ && prio && weig)
 				return '_' + serv + '._' + prot + '.' + fqdn + '. <TTL> IN SRV　' + prio + ' ' + weig + ' <port> ' + targ + '.';
 		};
 		o.modalonly = true;
@@ -724,13 +724,13 @@ return view.extend({
 
 		o = s.taboption('ddns', form.DummyValue, '_ddns_https_dump', _('HTTPS Record'));
 		o.rawhtml = false;
-		o.cfgvalue = function(section_id) {
+		o.cfgvalue = function (section_id) {
 			let fqdn = uci.get(conf, section_id, 'ddns_https');
 			let targ = uci.get(conf, section_id, 'ddns_https_target');
 			let svcp = uci.get(conf, section_id, 'ddns_https_svcparams');
 			let prio = uci.get(conf, section_id, 'ddns_https_priority');
 
-			if ( fqdn && targ && svcp && prio )
+			if (fqdn && targ && svcp && prio)
 				return fqdn + '. <TTL> IN HTTPS　' + prio + ' ' + targ + ' ' + svcp;
 		};
 		o.modalonly = true;
@@ -819,7 +819,7 @@ return view.extend({
 		o.placeholder = 'natmap';
 		o.modalonly = true;
 		o.depends('tool_script', etc_path + '/tools/cf-worker');
-		
+
 		o = s.taboption('custom', form.Value, 'custom_script', _('Custom Script'));
 		o.datatype = 'file';
 		o.modalonly = true;
@@ -827,7 +827,7 @@ return view.extend({
 		o = s.option(form.Button, '_reload');
 		o.inputtitle = _('⭮');
 		o.inputstyle = 'apply';
-		o.onclick = function(ev, section_id) {
+		o.onclick = function (ev, section_id) {
 			return fs.exec('/etc/init.d/natmap', ['reload', section_id])
 				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error') });
 		};
